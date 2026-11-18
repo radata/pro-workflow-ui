@@ -1,0 +1,255 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --bg: #f3f5f7;
+  --panel: #ffffff;
+  --sunk: #e9edf1;
+  --line: #d5dce3;
+  --fg: #16202a;
+  --muted: #5b6875;
+  --accent: #0e6b73;
+  --accent-soft: #d6ecec;
+  --ochre: #a86a12;
+  --ochre-soft: #f5e7cf;
+  --good: #2d7a3e;
+  --bad: #b2382f;
+  --shadow: 0 1px 2px rgb(22 32 42 / 0.06), 0 4px 16px -6px rgb(22 32 42 / 0.12);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b;
+  --panel: #162029;
+  --sunk: #1c2832;
+  --line: #2a3743;
+  --fg: #e3e9ee;
+  --muted: #93a1ae;
+  --accent: #4fb7be;
+  --accent-soft: #173a3e;
+  --ochre: #e0a64a;
+  --ochre-soft: #3a2d18;
+  --good: #6cc27e;
+  --bad: #ee7a70;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ochre: var(--ochre);
+  --color-ochre-soft: var(--ochre-soft);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-read: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    /* UI has its own pull-to-refresh (components/PullToRefresh); stop the browser's
+       full-page reload and rubber-band from firing on the same gesture. */
+    overscroll-behavior-y: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+/* Rendered markdown (wiki pages, task notes) */
+.md {
+  font-family: var(--font-read);
+  font-size: 17px;
+  line-height: 1.65;
+  max-width: 68ch;
+}
+.md.compact {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+/* "#", "##", "###" after a heading: copies a reference to that section (WikiDetail). */
+.md .hanchor {
+  margin-left: 0.35em;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.md h1:hover .hanchor,
+.md h2:hover .hanchor,
+.md h3:hover .hanchor,
+.md .hanchor:focus-visible {
+  opacity: 1;
+}
+.md .hanchor:hover {
+  color: var(--accent);
+}
+/* Touch screens have no hover: keep the marker faintly visible. */
+@media (hover: none) {
+  .md .hanchor {
+    opacity: 0.55;
+  }
+}
+.md [id^="sec-"] {
+  scroll-margin-top: 120px; /* clear the sticky header when jumping to a section */
+}
+.md p,
+.md ul,
+.md ol,
+.md pre,
+.md blockquote,
+.md table {
+  margin: 0 0 0.9em;
+}
+.md ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+.md ol {
+  list-style: decimal;
+  padding-left: 1.3em;
+}
+.md li {
+  margin: 0.2em 0;
+}
+.md li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.3em;
+}
+.md input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin-right: 0.4em;
+  vertical-align: -1px;
+}
+.md h1,
+.md h2,
+.md h3 {
+  font-family: var(--font-read);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 1.4em 0 0.4em;
+}
+.md h1 {
+  font-size: 1.45em;
+}
+.md h2 {
+  font-size: 1.25em;
+}
+.md h3 {
+  font-size: 1.08em;
+}
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md a.missing {
+  text-decoration-style: dotted;
+}
+.md code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--sunk);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.md pre {
+  background: var(--sunk);
+  padding: 12px 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.md pre code {
+  background: none;
+  padding: 0;
+}
+.md blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 14px;
+  color: var(--muted);
+}
+.md table {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.md th,
+.md td {
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+}
+.md img {
+  max-width: 100%;
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.5em 0;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .anim-in {
+    animation: anim-in 0.18s ease-out;
+  }
+  .anim-pop {
+    animation: anim-pop 0.16s ease-out;
+  }
+  .anim-slide {
+    animation: anim-slide 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes anim-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes anim-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes anim-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

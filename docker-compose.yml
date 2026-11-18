@@ -1,0 +1,22 @@
+# docker compose up -d --build   ->   http://localhost:4319
+#
+# ~/.pro-workflow is mounted at the same absolute path as on the host, because the wiki
+# registry stores absolute root paths. Add more volumes (same path both sides) for project
+# wikis that live inside repos, and list them in PW_UI_WIKI_ROOTS.
+services:
+  pro-ui:
+    build: .
+    image: pro-workflow-ui
+    restart: unless-stopped
+    # Rootless Docker: container uid 0 maps to the host user who runs dockerd, so files
+    # in the bind mount stay owned by you. (With rootful Docker use "${UID:-1000}:${GID:-1000}".)
+    user: "0:0"
+    environment:
+      HOME: ${HOME}
+      PW_DB: ${HOME}/.pro-workflow/data.db
+      PW_UI_WIKI_ROOTS: ${HOME}/.pro-workflow
+      # PW_UI_TOKEN: change-me
+    volumes:
+      - ${HOME}/.pro-workflow:${HOME}/.pro-workflow
+    ports:
+      - "0.0.0.0:59123:4319"
