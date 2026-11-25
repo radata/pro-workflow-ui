@@ -1,4 +1,4 @@
-import { BookOpen, FlaskConical, GraduationCap, Link2, Trash2, X } from "lucide-react";
+import { BookOpen, CircleHelp, FlaskConical, GraduationCap, Link2, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CategoryOptions } from "../components/CategoryTree";
 import { Button, cx, Eyebrow, Field, Input, Segmented, Select, Textarea } from "../components/ui";
@@ -20,6 +20,7 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
   const [title, setTitle] = useState(t?.title ?? "");
   const [body, setBody] = useState(t?.body ?? "");
   const [mode, setMode] = useState<"write" | "preview">(t?.body ? "preview" : "write");
+  const [notesHelp, setNotesHelp] = useState(false);
   useEffect(() => {
     setTitle(t?.title ?? "");
     setBody(t?.body ?? "");
@@ -164,6 +165,19 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
                   · {cl.done}/{cl.total} done
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setNotesHelp((v) => !v)}
+                aria-expanded={notesHelp}
+                aria-label="How to write notes and checklists"
+                title="Markdown — how to add a checklist"
+                className={cx(
+                  "ml-1.5 inline-flex align-middle text-muted hover:text-current",
+                  notesHelp && "text-current",
+                )}
+              >
+                <CircleHelp size={13} />
+              </button>
             </Eyebrow>
             <Segmented
               value={mode}
@@ -174,6 +188,16 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
               ]}
             />
           </div>
+          {notesHelp && (
+            <div className="rounded-md border border-line bg-sunk p-3 text-[12.5px] leading-relaxed text-muted">
+              Notes are Markdown. Start a line with <code className="font-mono">- [ ]</code> to make a
+              checkbox; <code className="font-mono">- [x]</code> is ticked. In Preview, click a box to tick
+              it — the count shows here and on the card.
+              <pre className="mt-2 font-mono text-[12px] text-current">
+                {"- [ ] Reload Caddy on server 8\n- [x] Add the new IP to the firewall"}
+              </pre>
+            </div>
+          )}
           {cl.total > 0 && (
             <div className="h-1 overflow-hidden rounded-full bg-sunk">
               <div
