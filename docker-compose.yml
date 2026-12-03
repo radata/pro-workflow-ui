@@ -8,6 +8,7 @@ services:
     build: .
     image: pro-workflow-ui
     restart: unless-stopped
+    mem_limit: 256m
     # Rootless Docker: container uid 0 maps to the host user who runs dockerd, so files
     # in the bind mount stay owned by you. (With rootful Docker use "${UID:-1000}:${GID:-1000}".)
     user: "0:0"
