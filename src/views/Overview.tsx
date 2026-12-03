@@ -7,6 +7,7 @@ import { ago, fmtD, fmtShort, parseD } from "../lib/format";
 import { q } from "../lib/model";
 import { go } from "../lib/route";
 import { useUI, useQ } from "../store";
+import { untracked } from "./Sessions";
 
 export function Overview() {
   const { db } = useUI();
@@ -23,7 +24,9 @@ export function Overview() {
   );
   const pages = useQ((d) => d.count("wiki_pages"));
 
-  const pts = S.slice(-40).map((s) => ({ v: s.corrections_count || 0, label: fmtD(s.started_at) }));
+  // Rows the plugin's hooks lost (see Sessions) have counters that never ran; plotting them as 0 lies.
+  const tracked = useMemo(() => S.filter((s) => !untracked(s)), [S]);
+  const pts = tracked.slice(-40).map((s) => ({ v: s.corrections_count || 0, label: fmtD(s.started_at) }));
   const verdict = useMemo(() => {
     if (pts.length < 10) return null;
     const av = (a: typeof pts) => a.reduce((x, y) => x + y.v, 0) / a.length;
@@ -58,9 +61,15 @@ export function Overview() {
       .slice(0, 8);
   }, [L]);
   const cmax = Math.max(1, ...catArr.map((c) => c[1]));
+  // Plugin 3.4.0 defines incrementTimesApplied but no hook calls it, so times_applied stays 0.
+  // Until something records usage, show the newest rules instead of a list of "0×".
+  const usageTracked = L.some((r) => (r.times_applied || 0) > 0);
   const top = useMemo(
-    () => [...L].sort((a, b) => (b.times_applied || 0) - (a.times_applied || 0)).slice(0, 5),
-    [L],
+    () =>
+      usageTracked
+        ? [...L].sort((a, b) => (b.times_applied || 0) - (a.times_applied || 0)).slice(0, 5)
+        : [...L].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "")).slice(0, 5),
+    [L, usageTracked],
   );
 
   const doneIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -112,8 +121,24 @@ export function Overview() {
           <p className="mb-3 text-[13px] text-muted">
             Corrections per session. Dots are sessions; the line is a 5-session average.
           </p>
-          {S.length ? <TrendChart pts={pts} /> : <Empty>No sessions recorded yet.</Empty>}
-          {verdict && <p className="mt-3 text-[13px]">{verdict}</p>}
+          {tracked.length ? (
+            <TrendChart pts={pts} />
+          ) : (
+            <Empty>
+              {S.length
+                ? "None of the logged sessions were tracked: the plugin's hooks lost their counters. New sessions show here."
+                : "No sessions recorded yet."}
+            </Empty>
+          )}
+          {verdict ? (
+            <p className="mt-3 text-[13px]">{verdict}</p>
+          ) : (
+            tracked.length > 0 && (
+              <p className="mt-3 text-[13px] text-muted">
+                {tracked.length} of {S.length} sessions tracked so far; a trend needs 10.
+              </p>
+            )
+          )}
         </Panel>
         <Panel>
           <div className="mb-3 flex items-center justify-between">
@@ -179,7 +204,12 @@ export function Overview() {
           <p className="mt-2 text-[12px] text-muted">The highlighted bar is the current week.</p>
         </Panel>
         <Panel>
-          <Eyebrow className="mb-3">Most-used rules</Eyebrow>
+          <Eyebrow className="mb-1">{usageTracked ? "Most-used rules" : "Newest rules"}</Eyebrow>
+          {!usageTracked && L.length > 0 && (
+            <p className="mb-3 text-[12px] text-muted">
+              Pro Workflow doesn't record rule usage yet, so these are the latest additions.
+            </p>
+          )}
           {top.length ? (
             <div className="flex flex-col divide-y divide-line">
               {top.map((r) => (
@@ -189,8 +219,8 @@ export function Overview() {
                   onClick={() => go("rules", r.id)}
                   className="flex items-baseline gap-2.5 py-2 text-left text-[13px] first:pt-0 hover:text-accent"
                 >
-                  <span className="w-8 shrink-0 text-right font-mono text-[12px] text-accent">
-                    {r.times_applied || 0}×
+                  <span className="w-12 shrink-0 text-right font-mono text-[12px] text-accent">
+                    {usageTracked ? `${r.times_applied || 0}×` : fmtShort(r.created_at)}
                   </span>
                   <span className="min-w-0 flex-1">{r.rule}</span>
                 </button>

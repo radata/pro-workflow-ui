@@ -12,6 +12,15 @@ Pro Workflow stores everything Claude Code learns in one SQLite file: approved *
 - **Commands**: your shell snippets, stored in the database instead of in code.
 - **Search everywhere** with <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>, and type there to create a task. Light and dark themes.
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Overview](media/screen-1.png) | ![Board](media/screen-2.png) |
+| **Overview**: is Claude learning? | **Board**: tasks in nested categories |
+| ![Wikis](media/screen-3.png) | ![Help](media/screen-4.png) |
+| **Wikis**: reader with index, claims and backlinks | **Help**: run modes and what the words mean |
+
 ## Run it
 
 Requires Node ≥ 22.13 (npm comes with it). Developed on Node 26.13.1 (pinned in `.tool-versions` for asdf and `.mise.toml`); the container follows the `node:26-alpine` major tag.
@@ -61,7 +70,7 @@ For frontend work against a running server: `PW_UI_API=http://127.0.0.1:4319 npm
 ### 3. In a container
 
 ```sh
-docker compose up -d --build     # http://localhost:4319
+docker compose up -d --build     # http://localhost:59123
 ```
 
 `~/.pro-workflow` is mounted at the same absolute path as on the host, because Pro Workflow stores absolute wiki paths. To edit project wikis that live inside repos, add those folders as volumes (same path on both sides) and list them in `PW_UI_WIKI_ROOTS`.

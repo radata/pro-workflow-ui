@@ -13,7 +13,7 @@ import { useUI, useQ } from "../store";
  * row again. Such rows (all-digit ids) have real start times and projects but counters that
  * never ran: show "—", not 0, and leave them out of the per-session stats.
  */
-const untracked = (s: Session) => /^\d+$/.test(s.id);
+export const untracked = (s: Session) => /^\d+$/.test(s.id);
 
 /** A session's category is its project's, so the link key is the project name. */
 const sessionProject = (s: Session) => s.project ?? "";
