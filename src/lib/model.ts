@@ -138,6 +138,16 @@ export const q = {
       : ({} as Record<string, string>),
   learningCats: (d: UIDB) => links(d, "pwui_learning_categories", "learning_id"),
   commandCats: (d: UIDB) => links(d, "pwui_command_categories", "command_id"),
+  projectCats: (d: UIDB) => links(d, "pwui_project_categories", "project"),
+  /** wiki slug -> project name. */
+  wikiProjects: (d: UIDB) =>
+    d.has("pwui_wiki_projects")
+      ? (Object.fromEntries(
+          d
+            .all<{ k: string; p: string }>("SELECT wiki_slug k, project p FROM pwui_wiki_projects")
+            .map((r) => [r.k, r.p]),
+        ) as Record<string, string>)
+      : ({} as Record<string, string>),
   learnings: (d: UIDB) =>
     d.has("learnings")
       ? d.all<Learning>("SELECT * FROM learnings ORDER BY created_at DESC, id DESC")
@@ -155,6 +165,9 @@ export const q = {
     if (d.has("learnings")) parts.push("SELECT project p FROM learnings");
     if (d.has("sessions")) parts.push("SELECT project p FROM sessions");
     if (d.has("pwui_tasks")) parts.push("SELECT project p FROM pwui_tasks");
+    if (d.has("pwui_wiki_projects")) parts.push("SELECT project p FROM pwui_wiki_projects");
+    if (d.has("pwui_project_categories"))
+      parts.push("SELECT project p FROM pwui_project_categories");
     if (!parts.length) return [];
     return d
       .all<{ p: string }>(
@@ -163,6 +176,16 @@ export const q = {
       .map((r) => r.p);
   },
 };
+
+/**
+ * The one rule for an item's category: the category set on the item itself, else the
+ * category its project is mapped to. Explicit always wins, so nothing already filed moves.
+ */
+export const effectiveCat = (
+  explicit: string | null | undefined,
+  project: string | null | undefined,
+  projectCats: Record<string, string>,
+): string | null => explicit || (project ? projectCats[project] : undefined) || null;
 
 /* ---------- category tree helpers ---------- */
 export type CatNode = Category & { children: CatNode[]; depth: number };
@@ -266,6 +289,7 @@ const LINK_TABLES = [
   "pwui_wiki_categories",
   "pwui_learning_categories",
   "pwui_command_categories",
+  "pwui_project_categories",
 ] as const;
 
 /** Put one item in a category (or take it out with null). Same shape as wikiCat. */
@@ -282,6 +306,17 @@ export const learningCat = (id: number, category_id: string | null) =>
   linkCat("pwui_learning_categories", "learning_id", id, category_id);
 export const commandCat = (id: string, category_id: string | null) =>
   linkCat("pwui_command_categories", "command_id", id, category_id);
+export const projectCat = (project: string, category_id: string | null) =>
+  linkCat("pwui_project_categories", "project", project, category_id);
+export const wikiProject = (slug: string, project: string | null): Op[] =>
+  project
+    ? [
+        {
+          sql: "INSERT INTO pwui_wiki_projects(wiki_slug,project) VALUES(?,?) ON CONFLICT(wiki_slug) DO UPDATE SET project=excluded.project",
+          params: [slug, project],
+        },
+      ]
+    : [{ sql: "DELETE FROM pwui_wiki_projects WHERE wiki_slug=?", params: [slug] }];
 
 export const task = {
   create: (t: Partial<Task> & { title: string }): [Op, string] => {

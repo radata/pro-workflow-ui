@@ -20,7 +20,7 @@ import { ALL, CategoryBadge, CategoryTree, NONE } from "../components/CategoryTr
 import { Button, cx, InlineEdit, Input, Menu, MenuItem, Pill, Select } from "../components/ui";
 import { endDrag, startDrag, dnd } from "../lib/dnd";
 import { ago, checklist, fmtShort, parseD } from "../lib/format";
-import { col, descendants, q, task, type Column, type Task } from "../lib/model";
+import { col, descendants, effectiveCat, q, task, type Column, type Task } from "../lib/model";
 import { go } from "../lib/route";
 import { useUI, useQ } from "../store";
 import { TaskDrawer } from "./TaskDrawer";
@@ -38,6 +38,15 @@ export function Board({ parts }: { parts: string[] }) {
   const [project, setProject] = useState("");
   const [prio, setPrio] = useState(-1);
 
+  const projectCats = useQ(q.projectCats);
+  /** A task's category is its own, else its project's; links to deleted categories count as none. */
+  const catOf = useMemo(() => {
+    const known = new Set(cats.map((c) => c.id));
+    return (t: Task) => {
+      const c = effectiveCat(t.category_id, t.project, projectCats);
+      return c && known.has(c) ? c : null;
+    };
+  }, [cats, projectCats]);
   const inCat = useMemo(
     () => (selected === ALL || selected === NONE ? null : descendants(cats, selected)),
     [cats, selected],
@@ -47,18 +56,21 @@ export function Board({ parts }: { parts: string[] }) {
     return tasks.filter(
       (t) =>
         (selected === ALL ||
-          (selected === NONE ? !t.category_id : t.category_id && inCat?.has(t.category_id))) &&
+          (selected === NONE ? !catOf(t) : !!catOf(t) && !!inCat?.has(catOf(t)!))) &&
         (!project || t.project === project) &&
         (prio < 0 || t.priority >= prio) &&
         (!s || [t.title, t.body, t.project, t.wiki_slug].join(" ").toLowerCase().includes(s)),
     );
-  }, [tasks, selected, inCat, search, project, prio]);
+  }, [tasks, selected, inCat, search, project, prio, catOf]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    tasks.forEach((t) => (c[t.category_id ?? NONE] = (c[t.category_id ?? NONE] ?? 0) + 1));
+    tasks.forEach((t) => {
+      const k = catOf(t) ?? NONE;
+      c[k] = (c[k] ?? 0) + 1;
+    });
     return c;
-  }, [tasks]);
+  }, [tasks, catOf]);
 
   const select = (id: string) => go("board", id);
   const open = (id: string | null) => go("board", selected, id);
@@ -256,6 +268,16 @@ function BoardColumn({
   const [collapsed, setCollapsed] = useState(() => loadCollapsedCols().has(c.id));
   const listRef = useRef<HTMLDivElement>(null);
   const over = c.wip_limit != null && allInColumn > c.wip_limit;
+  // Badge shows what the current filter shows; the WIP limit still applies to the whole column.
+  const shown = tasks.length;
+  const filtered = shown !== allInColumn;
+  const countTitle =
+    [
+      filtered ? `${shown} of ${allInColumn} task(s) match the current filter` : null,
+      c.wip_limit != null ? `Work-in-progress limit ${c.wip_limit}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || undefined;
   const toggleCollapsed = () => {
     const s = loadCollapsedCols();
     if (collapsed) s.delete(c.id);
@@ -313,7 +335,7 @@ function BoardColumn({
         {...dropHandlers}
         onClick={toggleCollapsed}
         title={`Expand ${c.name}`}
-        aria-label={`Expand ${c.name}, ${allInColumn} task(s)`}
+        aria-label={`Expand ${c.name}, ${shown} task(s)`}
         aria-expanded={false}
         className={cx(
           "flex min-h-40 w-10 shrink-0 flex-col items-center gap-2 self-stretch rounded-xl border bg-sunk/60 py-3 transition-colors hover:bg-sunk",
@@ -330,8 +352,9 @@ function BoardColumn({
             "font-mono text-[11px] tabular-nums",
             over ? "font-semibold text-bad" : "text-muted",
           )}
+          title={countTitle}
         >
-          {allInColumn}
+          {shown}
         </span>
         <span className="text-[13px] font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
           {c.name}
@@ -373,10 +396,11 @@ function BoardColumn({
             "font-mono text-[11px] tabular-nums",
             over ? "font-semibold text-bad" : "text-muted",
           )}
-          title={c.wip_limit != null ? `Work-in-progress limit ${c.wip_limit}` : undefined}
+          title={countTitle}
         >
-          {allInColumn}
-          {c.wip_limit != null && `/${c.wip_limit}`}
+          {shown}
+          {c.wip_limit != null &&
+            (filtered ? ` · ${allInColumn}/${c.wip_limit}` : `/${c.wip_limit}`)}
         </span>
         <Button
           variant="ghost"
@@ -507,6 +531,7 @@ function Card({
   wikiTitle: (s: string) => string;
 }) {
   const cl = checklist(t.body);
+  const catId = effectiveCat(t.category_id, t.project, useQ(q.projectCats));
   const due = parseD(t.due_at ? t.due_at + "T23:59:59" : null);
   const overdue = due && !done && +due < Date.now();
   const soon = due && !done && !overdue && +due - Date.now() < 3 * 864e5;
@@ -528,7 +553,7 @@ function Card({
       )}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        {t.category_id ? <CategoryBadge id={t.category_id} /> : <span />}
+        {catId ? <CategoryBadge id={catId} /> : <span />}
         {t.priority >= 2 && (
           <Flag
             size={12}

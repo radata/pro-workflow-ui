@@ -27,7 +27,16 @@ import {
 } from "../components/ui";
 import { fmtD, fmtDT, plural, slugify, txt } from "../lib/format";
 import { renderMd } from "../lib/markdown";
-import { pageSave, q, seed, wikiCat, type Learning, type Page, type Wiki } from "../lib/model";
+import {
+  pageSave,
+  q,
+  seed,
+  wikiCat,
+  wikiProject,
+  type Learning,
+  type Page,
+  type Wiki,
+} from "../lib/model";
 import { copyRef, uiUrl, headingSlug, joinPath } from "../lib/reference";
 import { go } from "../lib/route";
 import { useUI, useQ } from "../store";
@@ -121,6 +130,11 @@ export function WikiDetail({
     [slug],
   );
   const wcat = useQ(q.wikiCats);
+  const wproj = useQ(q.wikiProjects);
+  const projectCats = useQ(q.projectCats);
+  const projects = useQ(q.projects);
+  const cats = useQ(q.categories);
+  const inherited = cats.find((c) => c.id === projectCats[wproj[slug] ?? ""])?.name;
   if (!w)
     return (
       <Empty>
@@ -182,13 +196,32 @@ export function WikiDetail({
               <FlaskConical size={10} /> auto-research {w.auto_research ? "on" : "off"}
             </Pill>
           </button>
+          <input
+            list="pwui-wiki-projects"
+            defaultValue={wproj[w.slug] ?? ""}
+            key={wproj[w.slug] ?? ""}
+            placeholder="Project"
+            aria-label="Project"
+            title="Project: the wiki takes this project's category unless it has its own"
+            className="h-7 w-36 rounded-md border border-line bg-panel px-2 text-xs"
+            onBlur={(e) =>
+              e.target.value.trim() !== (wproj[w.slug] ?? "") &&
+              mutate(wikiProject(w.slug, e.target.value.trim() || null))
+            }
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
+          <datalist id="pwui-wiki-projects">
+            {projects.map((p) => (
+              <option key={p} value={p} />
+            ))}
+          </datalist>
           <Select
             value={wcat[w.slug] ?? ""}
             onChange={(e) => mutate(wikiCat(w.slug, e.target.value || null))}
             className="h-7 w-auto text-xs"
             aria-label="Category"
           >
-            <option value="">Uncategorized</option>
+            <option value="">{inherited ? `${inherited} (from project)` : "Uncategorized"}</option>
             <CategoryOptions />
           </Select>
         </div>

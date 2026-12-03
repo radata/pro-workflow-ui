@@ -14,6 +14,7 @@ import {
   buildTree,
   catPath,
   descendants,
+  effectiveCat,
   flatten,
   pageSave,
   q,
@@ -29,20 +30,83 @@ type WikiRow = Wiki & { pages: number; sources: number; claims: number; pending:
 export function Wikis({ parts }: { parts: string[] }) {
   if (parts[0] && parts[0] !== "in")
     return (
-      <WikiDetail
-        slug={parts[0]}
-        tab={parts[1]}
-        pageId={parts[2] ? +parts[2] : undefined}
-        section={parts[3]}
-      />
+      <div className="grid gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
+        <WikiCategorySidebar slug={parts[0]} />
+        <section className="min-w-0">
+          <WikiDetail
+            slug={parts[0]}
+            tab={parts[1]}
+            pageId={parts[2] ? +parts[2] : undefined}
+            section={parts[3]}
+          />
+        </section>
+      </div>
     );
   return <WikiLibrary selected={parts[1] || ALL} />;
 }
 
-function WikiLibrary({ selected }: { selected: string }) {
-  const { mutate, db } = useUI();
+/**
+ * The category tree shared by the library and a wiki's own page. On a wiki page the
+ * wiki's category is highlighted; picking a category opens the library filtered to it.
+ */
+function WikiCategorySidebar({ selected, slug }: { selected?: string; slug?: string }) {
+  const { mutate } = useUI();
   const cats = useQ(q.categories);
-  const wcat = useQ(q.wikiCats);
+  const wcat = useEffectiveWikiCats();
+  const slugs = useQ((d) =>
+    d.has("wikis") ? d.all<{ slug: string }>("SELECT slug FROM wikis").map((r) => r.slug) : [],
+  );
+  const valid = (s: string) => !!wcat[s] && cats.some((x) => x.id === wcat[s]);
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    slugs.forEach((s) => {
+      const k = valid(s) ? wcat[s] : NONE;
+      c[k] = (c[k] ?? 0) + 1;
+    });
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slugs, wcat, cats]);
+  const current = selected ?? (slug && valid(slug) ? wcat[slug] : NONE);
+
+  return (
+    <aside className="scroll-thin lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto">
+      <CategoryTree
+        noun="wiki"
+        accept="wiki"
+        selected={current}
+        onSelect={(id) => go("wikis", "in", id)}
+        counts={counts}
+        onDropItem={(catId, item) =>
+          mutate(
+            wikiCat(item.id, catId),
+            [],
+            `Moved to ${cats.find((c) => c.id === catId)?.name ?? "Uncategorized"}`,
+          )
+        }
+      />
+    </aside>
+  );
+}
+
+/** wiki slug -> category: the wiki's own, else its project's (see effectiveCat). */
+export function useEffectiveWikiCats() {
+  const own = useQ(q.wikiCats);
+  const wproj = useQ(q.wikiProjects);
+  const projectCats = useQ(q.projectCats);
+  return useMemo(() => {
+    const m: Record<string, string> = {};
+    new Set([...Object.keys(own), ...Object.keys(wproj)]).forEach((s) => {
+      const c = effectiveCat(own[s], wproj[s], projectCats);
+      if (c) m[s] = c;
+    });
+    return m;
+  }, [own, wproj, projectCats]);
+}
+
+function WikiLibrary({ selected }: { selected: string }) {
+  const { db } = useUI();
+  const cats = useQ(q.categories);
+  const wcat = useEffectiveWikiCats();
   const [creating, setCreating] = useState(false);
   const wikis = useQ((d) =>
     d.has("wikis")
@@ -54,15 +118,6 @@ function WikiLibrary({ selected }: { selected: string }) {
           FROM wikis w ORDER BY w.updated_at DESC`)
       : [],
   );
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    wikis.forEach((w) => {
-      const k = wcat[w.slug] && cats.some((x) => x.id === wcat[w.slug]) ? wcat[w.slug] : NONE;
-      c[k] = (c[k] ?? 0) + 1;
-    });
-    return c;
-  }, [wikis, wcat, cats]);
-
   // Sections in tree order: each category that directly holds wikis, then uncategorised.
   const sections = useMemo(() => {
     const allowed = selected === ALL || selected === NONE ? null : descendants(cats, selected);
@@ -89,22 +144,7 @@ function WikiLibrary({ selected }: { selected: string }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="scroll-thin lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto">
-        <CategoryTree
-          noun="wiki"
-          accept="wiki"
-          selected={selected}
-          onSelect={(id) => go("wikis", "in", id)}
-          counts={counts}
-          onDropItem={(catId, item) =>
-            mutate(
-              wikiCat(item.id, catId),
-              [],
-              `Moved to ${cats.find((c) => c.id === catId)?.name ?? "Uncategorized"}`,
-            )
-          }
-        />
-      </aside>
+      <WikiCategorySidebar selected={selected} />
       <section className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="max-w-[70ch]">

@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS wiki_seeds(id INTEGER PRIMARY KEY AUTOINCREMENT,wiki_
 CREATE TABLE IF NOT EXISTS learnings_wiki(learning_id INTEGER PRIMARY KEY REFERENCES learnings(id) ON DELETE CASCADE,wiki_slug TEXT NOT NULL REFERENCES wikis(slug) ON DELETE CASCADE);
 `;
 
-export const UI_SCHEMA_VERSION = 2;
+export const UI_SCHEMA_VERSION = 4;
 
 /**
  * UI's own tables. Everything is prefixed pwui_ so it never collides with Pro Workflow,
@@ -31,6 +31,12 @@ export const UI_SCHEMA = [
   // learnings table (and the category column the [LEARN] hook writes) stays untouched.
   `CREATE TABLE IF NOT EXISTS pwui_learning_categories(learning_id INTEGER PRIMARY KEY, category_id TEXT REFERENCES pwui_categories(id) ON DELETE CASCADE)`,
   `CREATE TABLE IF NOT EXISTS pwui_command_categories(command_id TEXT PRIMARY KEY REFERENCES pwui_commands(id) ON DELETE CASCADE, category_id TEXT REFERENCES pwui_categories(id) ON DELETE CASCADE)`,
+  // v3: categories for projects. The session hooks only record a project name, so a
+  // session's category is its project's; assign a project once and every session follows.
+  `CREATE TABLE IF NOT EXISTS pwui_project_categories(project TEXT PRIMARY KEY, category_id TEXT REFERENCES pwui_categories(id) ON DELETE CASCADE)`,
+  // v4: a project on wikis (the wikis table has none), so a wiki can take its project's
+  // category like rules, sessions and tasks do.
+  `CREATE TABLE IF NOT EXISTS pwui_wiki_projects(wiki_slug TEXT PRIMARY KEY, project TEXT NOT NULL)`,
 ];
 
 export const DEFAULT_COLUMNS: [string, string, number][] = [

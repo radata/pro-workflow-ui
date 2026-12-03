@@ -11,7 +11,7 @@ import {
 import { Button, cx, Empty, Field, Input, Modal, Pill, Select, Textarea } from "../components/ui";
 import { endDrag, startDrag } from "../lib/dnd";
 import { fmtD, plural } from "../lib/format";
-import { learning, learningCat, q, type Learning } from "../lib/model";
+import { effectiveCat, learning, learningCat, q, type Learning } from "../lib/model";
 import { copyRef, uiUrl } from "../lib/reference";
 import { go } from "../lib/route";
 import { useUI, useQ } from "../store";
@@ -27,7 +27,17 @@ export function Rules({ parts }: { parts: string[] }) {
   const all = useQ(q.learnings);
   const boardCats = useQ(q.categories);
   const links = useQ(q.learningCats);
-  const { counts, visible, catOf } = useCategoryScope(all, ruleId, links, selected);
+  const projectCats = useQ(q.projectCats);
+  // A rule's category is its own, else its project's (see effectiveCat).
+  const effective = useMemo(() => {
+    const m: Record<string, string> = {};
+    all.forEach((r) => {
+      const c = effectiveCat(links[ruleId(r)], r.project, projectCats);
+      if (c) m[ruleId(r)] = c;
+    });
+    return m;
+  }, [all, links, projectCats]);
+  const { counts, visible, catOf } = useCategoryScope(all, ruleId, effective, selected);
   const [dragging, setDragging] = useState<number | null>(null);
   const wikis = useQ(q.wikis);
   const scope = useQ((d) =>
@@ -295,7 +305,7 @@ export function Rules({ parts }: { parts: string[] }) {
           scope={edit !== "new" ? scope[edit.id] : undefined}
           boardCat={
             edit !== "new"
-              ? (catOf(edit) ?? "")
+              ? (links[ruleId(edit)] ?? "") // only the rule's own; inherited stays inherited
               : selected === ALL || selected === NONE
                 ? ""
                 : selected

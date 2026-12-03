@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  FolderGit2,
   FolderPlus,
   Inbox,
   Layers,
@@ -14,6 +15,7 @@ import { dnd, endDrag, startDrag, type DragItem } from "../lib/dnd";
 import { plural } from "../lib/format";
 import { buildTree, cat, COLORS, colorOf, descendants, q, type CatNode } from "../lib/model";
 import { useUI, useQ } from "../store";
+import { ProjectsDialog } from "./ProjectsDialog";
 import { Button, cx, Eyebrow, InlineEdit, Menu, MenuItem } from "./ui";
 
 export const ALL = "all";
@@ -24,9 +26,11 @@ type Props = {
   onSelect: (id: string) => void;
   /** Items directly in each category id (NONE for uncategorised). */
   counts: Record<string, number>;
-  accept: "task" | "wiki" | "rule" | "command";
+  accept: "task" | "wiki" | "rule" | "command" | "project";
   onDropItem: (categoryId: string | null, item: DragItem) => void;
   noun: string;
+  /** Replaces the "Drag {noun}s onto a category" hint, for lists whose items can't be dragged. */
+  hint?: string;
 };
 
 const collapsedKey = "pwui.collapsed";
@@ -38,7 +42,15 @@ const loadCollapsed = () => {
   }
 };
 
-export function CategoryTree({ selected, onSelect, counts, accept, onDropItem, noun }: Props) {
+export function CategoryTree({
+  selected,
+  onSelect,
+  counts,
+  accept,
+  onDropItem,
+  noun,
+  hint,
+}: Props) {
   const { mutate, db } = useUI();
   const cats = useQ(q.categories);
   const projects = useQ(q.projects);
@@ -46,6 +58,7 @@ export function CategoryTree({ selected, onSelect, counts, accept, onDropItem, n
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null); // parent id or ALL for root
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const [over, setOver] = useState<string | null>(null);
 
   const rolled = useMemo(() => {
@@ -277,16 +290,28 @@ export function CategoryTree({ selected, onSelect, counts, accept, onDropItem, n
     <nav aria-label="Categories" className="flex flex-col gap-1">
       <div className="flex items-center justify-between px-1 pb-1">
         <Eyebrow>Categories</Eyebrow>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="New category"
-          title="New category"
-          onClick={() => setAdding(ALL)}
-        >
-          <FolderPlus size={14} />
-        </Button>
+        <div className="flex">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Map projects to categories"
+            title="Map projects to categories"
+            onClick={() => setProjectsOpen(true)}
+          >
+            <FolderGit2 size={14} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="New category"
+            title="New category"
+            onClick={() => setAdding(ALL)}
+          >
+            <FolderPlus size={14} />
+          </Button>
+        </div>
       </div>
+      {projectsOpen && <ProjectsDialog onClose={() => setProjectsOpen(false)} />}
       <button
         type="button"
         {...dropProps(ALL, null)}
@@ -344,7 +369,9 @@ export function CategoryTree({ selected, onSelect, counts, accept, onDropItem, n
         )
       )}
       <p className="px-1 pt-2 text-[11px] leading-snug text-muted">
-        Drag {noun}s onto a category. Drag categories onto each other to nest them.
+        {hint ?? `Drag ${noun}s onto a category.`} Drag categories onto each other to nest them.
+        Items without a category of their own take their project's: map projects with the
+        project button above.
       </p>
     </nav>
   );

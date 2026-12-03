@@ -263,7 +263,7 @@ function Shell() {
         {route.view === "board" && <Board parts={route.parts} />}
         {route.view === "wikis" && <Wikis parts={route.parts} />}
         {route.view === "rules" && <Rules parts={route.parts} />}
-        {route.view === "sessions" && <Sessions />}
+        {route.view === "sessions" && <Sessions parts={route.parts} />}
         {route.view === "commands" && <Commands parts={route.parts} />}
         {route.view === "help" && <Help />}
       </main>
