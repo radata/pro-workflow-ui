@@ -67,6 +67,11 @@
        full-page reload and rubber-band from firing on the same gesture. */
     overscroll-behavior-y: none;
   }
+  /* The board bleeds to the viewport edge via 100vw, which includes the vertical
+     scrollbar; clip so that never turns into a page-level horizontal scrollbar. */
+  html {
+    overflow-x: clip;
+  }
   button {
     cursor: pointer;
   }

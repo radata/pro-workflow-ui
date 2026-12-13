@@ -172,7 +172,8 @@ export function Board({ parts }: { parts: string[] }) {
           </div>
         </div>
 
-        <div className="scroll-thin -mx-1 flex items-start gap-3 overflow-x-auto px-1 pb-4">
+        {/* Bleed to the viewport's right edge so columns aren't cut off at main's 1400px max-width. */}
+        <div className="scroll-thin -ml-1 -mr-4 flex items-start gap-3 overflow-x-auto pb-4 pl-1 pr-4 sm:-mr-[max(1.5rem,calc((100vw_-_1400px)/2_+_1.5rem))] sm:pr-6">
           {columns.map((c, i) => (
             <BoardColumn
               key={c.id}
